@@ -78,7 +78,7 @@ Every line in the rules file contains at least one key\-value pair\&. Except for
 .PP
 A line that ends with a backslash (\e) is continued on the next line: the backslash is removed, and the next line is appended without its leading whitespace\&. Lines beginning with
 #
-are ignored also between the lines of a continued rule\&. A rule that is still continued at the end of the file, or that is longer than 16383 characters, is ignored with an error message; the other rules of the file are still read\&. The messages about a rule name the rules file and the first line of the rule\&.
+are ignored also between the lines of a continued rule\&. An empty line, or one with only whitespace, ends a continued rule, and is otherwise ignored\&. A rule that is still continued at the end of the file, or that is longer than 16383 characters, is ignored with an error message; the other rules of the file are still read\&. The messages about a rule name the rules file and the first line of the rule\&.
 .PP
 A matching rule may rename a network interface, add symlinks pointing to the device node, or run a specified program as part of the event handling\&. Like in systemd,
 \fINAME\fR
@@ -115,10 +115,12 @@ reports a rule line that has none of these keys as having no effect\&.
 .PP
 A rule consists of a comma\-separated list of one or more key\-value pairs\&. Each key has a distinct operation, depending on the used operator\&. Some keys take an attribute in braces right after the key name, like
 \fIATTR{\fR\fI\fIfilename\fR\fR\fI}\fR; the attribute may contain any character except
-}, also whitespace\&. A rule line with a key\-value pair that cannot be parsed, e\&.g\&. with a value that is not quoted, or with an unknown key, an attribute or an operator the key does not take, a missing or empty attribute, an unknown built\-in command, or an unknown type of
+}, also whitespace\&. A rule line with a key\-value pair that cannot be parsed, e\&.g\&. with a value that is not quoted, or with an unknown key, an attribute or an operator the key does not take, a missing or empty attribute, an unknown built\-in command, an unknown type of
 \fIIMPORT{}\fR
 or
-\fIRUN{}\fR, is ignored as a whole, and an error message says so\&. Valid operators are:
+\fIRUN{}\fR, an invalid property name (see
+\fIENV{}\fR
+below), or a match value that can never match (see below), is ignored as a whole, and an error message says so\&. Valid operators are:
 .PP
 ==
 .RS 4
@@ -273,10 +275,9 @@ and
 .sp -1
 .IP "  5." 4.2
 .\}
-\fIOWNER\fR,
-\fIGROUP\fR
-and
-\fIMODE\fR, first the ones whose value is resolved only when the rule is applied (see below), then the others;
+\fIOWNER\fR, then
+\fIGROUP\fR, then
+\fIMODE\fR, each first the keys whose value is resolved only when the rule is applied (see below), then the others;
 .RE
 .sp
 .RS 4
@@ -334,6 +335,54 @@ uaccess
 built\-in commands\&. A rule line using one of them is ignored as a whole, with an error message saying so\&.
 .PP
 The following key names can be used to match against device properties\&. Some of the keys also match against properties of the parent devices in sysfs, not only the device that has generated the event\&. If multiple keys that match a parent device are specified in a single rule, all these keys must match at one and the same parent device\&.
+.PP
+Like in systemd, the values of
+\fIACTION\fR,
+\fIDEVPATH\fR,
+\fIKERNEL\fR,
+\fISYMLINK\fR,
+\fINAME\fR,
+\fISUBSYSTEM\fR,
+\fIDRIVER\fR,
+\fIKERNELS\fR,
+\fISUBSYSTEMS\fR
+and
+\fIDRIVERS\fR
+are checked when the rules are read; values with glob patterns are not checked, except
+?*\&. A value that the key can never have is an unknown action, a
+\fIDEVPATH\fR
+that is not an absolute path, a
+\fIKERNEL\fR,
+\fIKERNELS\fR
+or
+\fISYMLINK\fR
+that is one, any of these four with a
+\&.\&
+or
+\&.\&.\&
+component or a doubled slash, a
+\fINAME\fR
+that is not a valid network interface name, and a
+\fISUBSYSTEM\fR,
+\fIDRIVER\fR,
+\fISUBSYSTEMS\fR
+or
+\fIDRIVERS\fR
+that is not a valid file name; and the empty value of
+\fIACTION\fR,
+\fIDEVPATH\fR,
+\fIKERNEL\fR,
+\fISUBSYSTEM\fR
+and
+\fIKERNELS\fR, which always have a value\&. A match that needs such a value, like
+ACTION=="foo",
+KERNEL==""
+or
+KERNEL!="?*", is never true: the rule line is ignored as a whole, with an error message\&. The opposite match, like
+ACTION!="foo"
+or
+KERNEL=="?*", is always true, and a warning is logged\&. Of the alternatives of a value, separated by
+|, one that can never match only gives a warning, as long as another one can\&.
 .PP
 \fIACTION\fR
 .RS 4
@@ -567,28 +616,28 @@ character\&.
 .sp
 The name is taken relative to
 /dev/, and may also be given as an absolute path below
-/dev/\&. It is normalized: redundant slashes,
+/dev/\&. It must be a normalized path: a name with redundant or trailing slashes, or with a
 \&.\&
-components and trailing slashes are removed, e\&.g\&.\&
-disk//by\-foo/\&./bar/
-results in
-/dev/disk/by\-foo/bar\&. A name with a
+or
 \&.\&.\&
-component or with a component longer than 255 bytes, a name with control characters, which are only kept with
+component, e\&.g\&.\&
+disk//by\-foo/\&./bar/, a name with a component longer than 255 bytes, a name with control characters, which are only kept with
 \fIOPTIONS+="string_escape=none"\fR, an absolute path outside of
 /dev/, and a name that refers to
 /dev/
-itself are refused with an error message\&. The symlinks recorded in the udev database of a device are normalized and checked in the same way\&. A symlink is not created, and a warning is logged, where a file or directory that is not a symlink exists\&.
+itself are ignored, with a warning\&. The symlinks recorded in the udev database of a device are checked in the same way, except that they are normalized instead of ignored, as eudev 3\&.2\&.14 and older recorded them with trailing slashes, so that they are still removed\&. A symlink is not created, and a warning is logged, where a file or directory that is not a symlink exists\&.
 .sp
 Multiple symlinks may be specified by separating the names by the space character\&. In case multiple devices claim the same name, the link always points to the device with the highest link_priority\&. If the current device goes away, the links are re\-evaluated and the device with the next highest link_priority becomes the owner of the link\&. If no link_priority is specified, the order of the devices (and which one of them owns the link) is undefined\&.
 .sp
 Symlink names must never conflict with the kernel\*(Aqs default device node names, as that would result in unpredictable behavior\&.
 .sp
-On a remove event, the symlinks recorded in the udev database of the device are removed, together with the ones the rules add for the event\&. Unlike in systemd, a
+On a remove event, the symlinks recorded in the udev database of the device are removed, and
+\fISYMLINK\fR
+assignments are ignored, as a
 \fISYMLINK=\fR
 or
 \fISYMLINK\-=\fR
-in a rule line that is evaluated on a remove event does not keep any of them, which would leave dangling symlinks behind\&.
+in a rule line that is evaluated on a remove event would otherwise keep some of them, which would leave dangling symlinks behind\&.
 .RE
 .PP
 \fIOWNER\fR, \fIGROUP\fR, \fIMODE\fR
@@ -681,9 +730,17 @@ and
 A property name may only contain ASCII letters, digits,
 _
 and
-\&.\&, and a value must be valid UTF\-8 without control characters, like newlines or tabs\&. Other properties are refused: an assignment or an
-\fIIMPORT\fR
-logs a warning and the rest of the rule is still applied, and invalid properties set by built\-in commands or received with the kernel event are ignored\&. Assigning an empty value, also as the result of substitutions, removes the property\&.
+\&.\&, and a value must be valid UTF\-8 without control characters, like newlines or tabs\&. Like in systemd, a rule line with an invalid name in
+\fIENV{}\fR, as a match or as an assignment, or as the value of
+\fIIMPORT{db}\fR
+or
+\fIIMPORT{cmdline}\fR, is ignored as a whole, with an error message\&. The other invalid properties are refused with a warning when the rule is applied: an assignment of an invalid value is skipped, and the rest of the rule is still applied; an invalid line of the output of
+\fIIMPORT{program}\fR
+or of the file of
+\fIIMPORT{file}\fR
+is skipped; and an
+\fIIMPORT{parent}\fR
+whose value, after the substitutions, is neither a valid name nor a glob pattern fails\&. Invalid properties set by built\-in commands or received with the kernel event are ignored\&. Assigning an empty value, also as the result of substitutions, removes the property\&.
 .sp
 The properties that udev sets itself cannot be assigned:
 ACTION,
@@ -1037,9 +1094,7 @@ cannot read the kernel parameter, unless it does not exist; when a
 *
 path component of
 \fITEST\fR
-cannot be resolved because the directory cannot be read; when
-\fIENV{}\fR
-cannot remove a property, e\&.g\&. because its name is not valid; and when the memory runs out\&. Then no further rules are applied, the device node and its symlinks are not handled, the database is not updated, and the programs of
+cannot be resolved because the directory cannot be read; and when the memory runs out\&. Then no further rules are applied, the device node and its symlinks are not handled, the database is not updated, and the programs of
 \fIRUN\fR
 are not run; the event is still sent to the event listeners\&.
 .PP
@@ -1050,8 +1105,9 @@ The
 \fIOWNER\fR,
 \fIGROUP\fR,
 \fIMODE\fR,
-\fISECLABEL\fR, and
-\fIRUN\fR
+\fISECLABEL\fR,
+\fIRUN\fR, and
+\fITEST\fR
 fields support simple string substitutions\&. The substitutions are performed while the individual rule is being processed, so they use the device properties set by the preceding rules\&. Like in systemd, when the result does not fit into the buffer of the key (for example 512 bytes for
 \fIENV\fR, 1024 bytes for
 \fISYMLINK\fR, 16384 bytes for
@@ -1248,11 +1304,11 @@ is run on without
 .PP
 \fIID_PART_GPT_AUTO_ROOT_DISK_NEEDS_LOOP=1\fR
 .RS 4
-Set on a disk whose GPT partitions the kernel cannot expose itself, because the partition table was written for another sector size than the one of the device (e\&.g\&. a GPT for 512\-byte sectors on a CD\-ROM with 2048\-byte blocks that was booted via El Torito) or because partition scanning is not enabled on the device, if it carries the EFI System Partition or the XBOOTLDR partition whose partition UUID the boot loader reports in the
+Set on a disk, or on a partition that holds a GPT of its own, whose GPT partitions the kernel cannot expose itself, because the partition table was written for another sector size than the one of the device (e\&.g\&. a GPT for 512\-byte sectors on a CD\-ROM with 2048\-byte blocks that was booted via El Torito) or because partition scanning is not enabled on the device (the kernel never scans a partition for partitions), if it carries the EFI System Partition or the XBOOTLDR partition whose partition UUID the boot loader reports in the
 \fILoaderDevicePartUUID\-4a67b082\-0a4c\-41cf\-b6c7\-440b29bb8c4f\fR
-EFI variable\&. systemd then sets up a loop device with the sector size of
+EFI variable\&. The partitions of such a disk do not get it from the disk\&. systemd then sets up a loop device with the sector size of
 \fIID_PART_GPT_SECTOR_SIZE=\fR
-to expose the partitions; eudev only sets the property, and ships no rule that sets up the loop device\&.
+to expose the partitions, for optical drives and partitions; eudev only sets the property, and ships no rule that sets up the loop device\&.
 .RE
 .SS "factory_reset"
 \fBfactory_reset status\fR

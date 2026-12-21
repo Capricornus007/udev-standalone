@@ -101,7 +101,8 @@
       <para>A line that ends with a backslash (<literal>\</literal>) is continued on the
       next line: the backslash is removed, and the next line is appended without its
       leading whitespace. Lines beginning with <literal>#</literal> are ignored also
-      between the lines of a continued rule. A rule that is still continued at the end of
+      between the lines of a continued rule. An empty line, or one with only whitespace,
+      ends a continued rule, and is otherwise ignored. A rule that is still continued at the end of
       the file, or that is longer than 16383 characters, is ignored with an error message;
       the other rules of the file are still read. The messages about a rule name the rules
       file and the first line of the rule.</para>
@@ -136,8 +137,10 @@
       with a key-value pair that cannot be parsed, e.g. with a value that is not quoted,
       or with an unknown key, an attribute or an operator the key does not take, a missing or
       empty attribute, an unknown built-in
-      command, or an unknown type of <varname>IMPORT{}</varname> or <varname>RUN{}</varname>,
-      is ignored as a whole, and an error message says so. Valid operators are:</para>
+      command, an unknown type of <varname>IMPORT{}</varname> or <varname>RUN{}</varname>,
+      an invalid property name (see <varname>ENV{}</varname> below), or a match value that
+      can never match (see below), is ignored as a whole, and an error message says so. Valid
+      operators are:</para>
       <variablelist>
         <varlistentry>
           <term><literal>==</literal></term>
@@ -234,9 +237,9 @@
         <option>string_escape=replace</option>, <option>db_persist</option>,
         <option>net_altnames</option>, <option>watch</option> and <option>nowatch</option>,
         <option>link_priority=</option> and <option>log_level=</option>;</para></listitem>
-        <listitem><para><varname>OWNER</varname>, <varname>GROUP</varname> and
-        <varname>MODE</varname>, first the ones whose value is resolved only when the rule is
-        applied (see below), then the others;</para></listitem>
+        <listitem><para><varname>OWNER</varname>, then <varname>GROUP</varname>, then
+        <varname>MODE</varname>, each first the keys whose value is resolved only when the
+        rule is applied (see below), then the others;</para></listitem>
         <listitem><para><varname>TAG</varname>, <varname>SECLABEL{}</varname>,
         <varname>ENV{}</varname>, <varname>NAME</varname>, <varname>SYMLINK</varname>,
         <varname>ATTR{}</varname> and <varname>SYSCTL{}</varname> as assignment
@@ -257,6 +260,29 @@
       not only the device that has generated the event. If multiple keys that match
       a parent device are specified in a single rule, all these keys must match at
       one and the same parent device.</para>
+
+      <para>Like in systemd, the values of <varname>ACTION</varname>,
+      <varname>DEVPATH</varname>, <varname>KERNEL</varname>, <varname>SYMLINK</varname>,
+      <varname>NAME</varname>, <varname>SUBSYSTEM</varname>, <varname>DRIVER</varname>,
+      <varname>KERNELS</varname>, <varname>SUBSYSTEMS</varname> and
+      <varname>DRIVERS</varname> are checked when the rules are read; values with glob
+      patterns are not checked, except <literal>?*</literal>. A value that the key can never
+      have is an unknown action, a <varname>DEVPATH</varname> that is not an absolute path, a
+      <varname>KERNEL</varname>, <varname>KERNELS</varname> or <varname>SYMLINK</varname>
+      that is one, any of these four with a <literal>.</literal> or <literal>..</literal>
+      component or a doubled slash, a <varname>NAME</varname> that is not a valid network
+      interface name, and a <varname>SUBSYSTEM</varname>,
+      <varname>DRIVER</varname>, <varname>SUBSYSTEMS</varname> or <varname>DRIVERS</varname>
+      that is not a valid file name; and the empty value of <varname>ACTION</varname>,
+      <varname>DEVPATH</varname>, <varname>KERNEL</varname>, <varname>SUBSYSTEM</varname>
+      and <varname>KERNELS</varname>, which always have a value. A match that needs such a
+      value, like <literal>ACTION=="foo"</literal>, <literal>KERNEL==""</literal> or
+      <literal>KERNEL!="?*"</literal>, is never true: the rule line is ignored as a whole,
+      with an error message. The opposite match, like <literal>ACTION!="foo"</literal> or
+      <literal>KERNEL=="?*"</literal>, is always true, and a warning is logged. Of the
+      alternatives of a value, separated by <literal>|</literal>, one that can never match
+      only gives a warning, as long as another one can.</para>
+
       <variablelist class='udev-directives'>
         <varlistentry>
           <term><varname>ACTION</varname></term>
@@ -527,16 +553,17 @@
             sequences, and <literal>\x00</literal> hex encoding. All other
             characters are replaced by a <literal>_</literal> character.</para>
             <para>The name is taken relative to <filename>/dev/</filename>, and may also
-            be given as an absolute path below <filename>/dev/</filename>. It is normalized:
-            redundant slashes, <literal>.</literal> components and trailing slashes are
-            removed, e.g. <literal>disk//by-foo/./bar/</literal> results in
-            <filename>/dev/disk/by-foo/bar</filename>. A name with a <literal>..</literal>
-            component or with a component longer than 255 bytes, a name with control
-            characters, which are only kept with
+            be given as an absolute path below <filename>/dev/</filename>. It must be a
+            normalized path: a name with redundant or trailing slashes, or with a
+            <literal>.</literal> or <literal>..</literal> component, e.g.
+            <literal>disk//by-foo/./bar/</literal>, a name with a component longer than 255
+            bytes, a name with control characters, which are only kept with
             <varname>OPTIONS+="string_escape=none"</varname>, an absolute path outside of
             <filename>/dev/</filename>, and a name that refers to <filename>/dev/</filename>
-            itself are refused with an error message. The symlinks recorded in the udev
-            database of a device are normalized and checked in the same way. A symlink is not
+            itself are ignored, with a warning. The symlinks recorded in the udev
+            database of a device are checked in the same way, except that they are
+            normalized instead of ignored, as eudev 3.2.14 and older recorded them with
+            trailing slashes, so that they are still removed. A symlink is not
             created, and a warning is logged, where a file or directory that is not a symlink
             exists.</para>
             <para>Multiple symlinks may be specified by separating the names by the
@@ -550,10 +577,10 @@
             node names, as that would result in unpredictable behavior.
             </para>
             <para>On a remove event, the symlinks recorded in the udev database of the
-            device are removed, together with the ones the rules add for the event. Unlike
-            in systemd, a <varname>SYMLINK=</varname> or <varname>SYMLINK-=</varname> in
-            a rule line that is evaluated on a remove event does not keep any of them, which
-            would leave dangling symlinks behind.</para>
+            device are removed, and <varname>SYMLINK</varname> assignments are ignored, as
+            a <varname>SYMLINK=</varname> or <varname>SYMLINK-=</varname> in a rule line that
+            is evaluated on a remove event would otherwise keep some of them, which would leave
+            dangling symlinks behind.</para>
           </listitem>
         </varlistentry>
 
@@ -648,11 +675,17 @@
             with the event to the event listeners.</para>
             <para>A property name may only contain ASCII letters, digits, <literal>_</literal>
             and <literal>.</literal>, and a value must be valid UTF-8 without control
-            characters, like newlines or tabs. Other properties are refused: an assignment or an
-            <varname>IMPORT</varname> logs a warning and the rest of the rule is still applied,
-            and invalid properties set by built-in commands or received with the kernel event are
-            ignored. Assigning an empty value, also as the result of substitutions, removes the
-            property.</para>
+            characters, like newlines or tabs. Like in systemd, a rule line with an invalid name
+            in <varname>ENV{}</varname>, as a match or as an assignment, or as the value of
+            <varname>IMPORT{db}</varname> or <varname>IMPORT{cmdline}</varname>, is ignored as a
+            whole, with an error message. The other invalid properties are refused with a warning
+            when the rule is applied: an assignment of an invalid value is skipped, and the rest of
+            the rule is still applied; an invalid line of the output of
+            <varname>IMPORT{program}</varname> or of the file of <varname>IMPORT{file}</varname>
+            is skipped; and an <varname>IMPORT{parent}</varname> whose value, after the
+            substitutions, is neither a valid name nor a glob pattern fails. Invalid properties
+            set by built-in commands or received with the kernel event are ignored. Assigning an
+            empty value, also as the result of substitutions, removes the property.</para>
             <para>The properties that udev sets itself cannot be assigned: <literal>ACTION</literal>,
             <literal>SEQNUM</literal>, <literal>SYNTH_UUID</literal>, <literal>DEVPATH</literal>,
             <literal>DEVPATH_OLD</literal>, <literal>SUBSYSTEM</literal>, <literal>DEVTYPE</literal>,
@@ -1002,15 +1035,15 @@ SUBSYSTEM=="net", OPTIONS="log_level=debug"</programlisting></para>
       event, like the ones of <varname>IMPORT</varname> above: when <varname>SYSCTL{}</varname>
       cannot read the kernel parameter, unless it does not exist; when a <literal>*</literal>
       path component of <varname>TEST</varname> cannot be resolved because the directory cannot
-      be read; when <varname>ENV{}</varname> cannot remove a property, e.g. because its name is
-      not valid; and when the memory runs out. Then no further rules are applied, the device
+      be read; and when the memory runs out. Then no further rules are applied, the device
       node and its symlinks are not handled, the database is not updated, and the programs of
       <varname>RUN</varname> are not run; the event is still sent to the event listeners.</para>
 
       <para>The <varname>NAME</varname>, <varname>SYMLINK</varname>,
       <varname>PROGRAM</varname>, <varname>OWNER</varname>,
       <varname>GROUP</varname>, <varname>MODE</varname>, <varname>SECLABEL</varname>,
-      and <varname>RUN</varname> fields support simple string substitutions.
+      <varname>RUN</varname>, and <varname>TEST</varname> fields support simple string
+      substitutions.
       The substitutions are performed while the individual rule is being
       processed, so they use the device properties set by the preceding
       rules. Like in systemd, when the result does not fit into the buffer of the key (for
@@ -1264,18 +1297,21 @@ SUBSYSTEM=="net", OPTIONS="log_level=debug"</programlisting></para>
           <varlistentry>
             <term><varname>ID_PART_GPT_AUTO_ROOT_DISK_NEEDS_LOOP=1</varname></term>
             <listitem>
-              <para>Set on a disk whose GPT partitions the kernel cannot expose
-              itself, because the partition table was written for another sector
-              size than the one of the device (e.g. a GPT for 512-byte sectors on a
-              CD-ROM with 2048-byte blocks that was booted via El Torito) or
-              because partition scanning is not enabled on the device, if it
-              carries the EFI System Partition or the XBOOTLDR partition whose
-              partition UUID the boot loader reports in the
+              <para>Set on a disk, or on a partition that holds a GPT of its own,
+              whose GPT partitions the kernel cannot expose itself, because the
+              partition table was written for another sector size than the one of
+              the device (e.g. a GPT for 512-byte sectors on a CD-ROM with
+              2048-byte blocks that was booted via El Torito) or because partition
+              scanning is not enabled on the device (the kernel never scans a
+              partition for partitions), if it carries the EFI System Partition or
+              the XBOOTLDR partition whose partition UUID the boot loader reports
+              in the
               <varname>LoaderDevicePartUUID-4a67b082-0a4c-41cf-b6c7-440b29bb8c4f</varname>
-              EFI variable. systemd then sets up a loop device with the sector
-              size of <varname>ID_PART_GPT_SECTOR_SIZE=</varname> to expose the
-              partitions; eudev only sets the property, and ships no rule that
-              sets up the loop device.</para>
+              EFI variable. The partitions of such a disk do not get it from the
+              disk. systemd then sets up a loop device with the sector size of
+              <varname>ID_PART_GPT_SECTOR_SIZE=</varname> to expose the partitions,
+              for optical drives and partitions; eudev only sets the property, and
+              ships no rule that sets up the loop device.</para>
             </listitem>
           </varlistentry>
         </variablelist>
