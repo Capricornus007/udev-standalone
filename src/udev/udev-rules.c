@@ -377,11 +377,13 @@ enum token_type {
         TK_A_INOTIFY_WATCH,             /* int */
         TK_A_DEVLINK_PRIO,              /* int */
         TK_A_LOG_LEVEL,                 /* int, -1 for "reset" */
+        /* like systemd, the owner first, then the group, and the mode at last, regardless of whether the
+         * value is resolved when the rules are read or when they are applied */
         TK_A_OWNER,                     /* val */
-        TK_A_GROUP,                     /* val */
-        TK_A_MODE,                      /* val */
         TK_A_OWNER_ID,                  /* uid_t */
+        TK_A_GROUP,                     /* val */
         TK_A_GROUP_ID,                  /* gid_t */
+        TK_A_MODE,                      /* val */
         TK_A_MODE_ID,                   /* mode_t */
         TK_A_TAG,                       /* val */
         TK_A_STATIC_NODE,               /* val */
@@ -1747,6 +1749,145 @@ static int get_key(char **line, char **ret_key, char **ret_attr, enum operation_
         return 1;
 }
 
+/* Like the validate_*() functions of systemd: 1 if s is a value that the plain match key of type can ever
+ * match, 0 if not, or -ENOMEM. */
+static int validate_match_value(enum token_type type, bool case_insensitive, const char *s) {
+        _cleanup_free_ char *v = NULL;
+
+        assert(s);
+
+        switch (type) {
+        case TK_M_ACTION:
+                if (case_insensitive) {
+                        v = strdup(s);
+                        if (!v)
+                                return log_oom();
+                        s = ascii_strlower(v);
+                }
+                return STR_IN_SET(s, "add", "remove", "change", "move", "online", "offline", "bind", "unbind");
+        case TK_M_DEVPATH:
+                return path_is_absolute(s) && path_is_normalized(s);
+        case TK_M_KERNEL:
+        case TK_M_KERNELS:
+        case TK_M_DEVLINK:
+                return !path_is_absolute(s) && path_is_normalized(s);
+        case TK_M_NAME:
+                return ifname_valid(s);
+        default:
+                /* SUBSYSTEM, DRIVER, SUBSYSTEMS and DRIVERS */
+                return filename_is_valid(s);
+        }
+}
+
+/* Like verify_token() and verify_match_token() of systemd: checks the value of the match keys ACTION, DEVPATH,
+ * KERNEL, SYMLINK, NAME, SUBSYSTEM, DRIVER, KERNELS, SUBSYSTEMS and DRIVERS when the rule is read. A match
+ * of an empty value ("", or "?*" with the operator inverted) when the key always has a value, and a plain
+ * value without any valid alternative, are errors for "==", and the rule is dropped, as it never applies;
+ * for "!=" they are warnings, as the key is always true. A plain alternative that can never match is a
+ * warning. Globs are not checked. Returns 1 to keep the rule, 0 to drop it, or -ENOMEM. */
+static int verify_match_token(enum token_type type, enum operation_type op, bool case_insensitive,
+                              enum string_glob_type glob, const char *value) {
+        const char *name, *p;
+        bool allow_empty, has = false;
+        int r;
+
+        assert(value);
+
+        switch (type) {
+        case TK_M_ACTION:
+                name = "ACTION", allow_empty = false;
+                break;
+        case TK_M_DEVPATH:
+                name = "DEVPATH", allow_empty = false;
+                break;
+        case TK_M_KERNEL:
+                name = "KERNEL", allow_empty = false;
+                break;
+        case TK_M_DEVLINK:
+                name = "SYMLINK", allow_empty = true;
+                break;
+        case TK_M_NAME:
+                name = "NAME", allow_empty = true;
+                break;
+        case TK_M_SUBSYSTEM:
+                /* SUBSYSTEM=="subsystem", "bus" or "class", see add_rule() */
+                if (streq(value, "subsystem|class|bus"))
+                        return 1;
+                name = "SUBSYSTEM", allow_empty = false;
+                break;
+        case TK_M_DRIVER:
+                name = "DRIVER", allow_empty = true;
+                break;
+        case TK_M_KERNELS:
+                name = "KERNELS", allow_empty = false;
+                break;
+        case TK_M_SUBSYSTEMS:
+                name = "SUBSYSTEMS", allow_empty = true;
+                break;
+        case TK_M_DRIVERS:
+                name = "DRIVERS", allow_empty = true;
+                break;
+        default:
+                return 1;
+        }
+
+        if (isempty(value) || glob == GL_SOMETHING) {
+                /* KEY=="?*" is KEY!="", and KEY!="?*" is KEY=="" */
+                bool match_empty = isempty(value) == (op == OP_MATCH);
+
+                if (allow_empty)
+                        return 1;
+                if (match_empty) {
+                        log_rule_error("%s is always non-empty.", name);
+                        return 0;
+                }
+                log_rule_warning("%s is always non-empty.", name);
+                return 1;
+        }
+
+        if (IN_SET(glob, GL_GLOB, GL_SPLIT_GLOB))
+                return 1;
+
+        /* GL_PLAIN and GL_SPLIT: each alternative, an empty one too, as in "a|" */
+        for (p = value;;) {
+                size_t n = strcspn(p, "|");
+
+                if (n == 0) {
+                        if (allow_empty)
+                                has = true;
+                } else {
+                        _cleanup_free_ char *alternative = strndup(p, n);
+
+                        if (!alternative)
+                                return log_oom();
+
+                        r = validate_match_value(type, case_insensitive, alternative);
+                        if (r < 0)
+                                return r;
+                        if (r == 0) {
+                                _cleanup_free_ char *escaped = log_escape(LOG_WARNING, alternative);
+
+                                log_rule_warning("Invalid %s value '%s', ignoring.", name, escaped ?: alternative);
+                        } else
+                                has = true;
+                }
+
+                if (p[n] == '\0')
+                        break;
+                p += n + 1;
+        }
+
+        if (has)
+                return 1;
+
+        if (op == OP_MATCH) {
+                log_rule_error("%s token does not have valid value.", name);
+                return 0;
+        }
+        log_rule_warning("%s token does not have valid value.", name);
+        return 1;
+}
+
 static int rule_add_key(struct rule_tmp *rule_tmp, enum token_type type,
                         enum operation_type op,
                         const char *value, const void *data) {
@@ -1903,6 +2044,14 @@ static int rule_add_key(struct rule_tmp *rule_tmp, enum token_type type,
                         glob = GL_PLAIN;
                 }
                 token->key.glob = glob;
+
+                /* Like systemd, drop the rule when the value of the key can never match, see
+                 * verify_match_token(). */
+                r = verify_match_token(type, op, token->key.case_insensitive, glob, value);
+                if (r <= 0) {
+                        rule_tmp->failed = true;
+                        return r < 0 ? r : -EINVAL;
+                }
         }
 
         if (value != NULL && type > TK_M_MAX) {
@@ -2294,6 +2443,11 @@ static int add_rule(struct udev_rules *rules, char *line,
                 }
 
                 if (streq(key, "ENV")) {
+                        /* Like systemd, the name must be a valid property name. */
+                        if (!device_property_name_is_valid(attr)) {
+                                log_rule_invalid_attr("ENV");
+                                goto invalid;
+                        }
                         if (op == OP_REMOVE) {
                                 log_rule_invalid_op("ENV");
                                 goto invalid;
@@ -2392,6 +2546,13 @@ static int add_rule(struct udev_rules *rules, char *line,
                         } else if (streq(attr, "file")) {
                                 rule_add_key(&rule_tmp, TK_M_IMPORT_FILE, op, value, NULL);
                         } else if (streq(attr, "db") || streq(attr, "cmdline")) {
+                                /* Like systemd, the value must be a valid property name. */
+                                if (!device_property_name_is_valid(value)) {
+                                        _cleanup_free_ char *escaped = log_escape(LOG_ERR, value);
+
+                                        log_rule_error("Invalid property name '%s', ignoring.", escaped ?: value);
+                                        goto invalid;
+                                }
                                 /* Their key names a property as it is, which is never imported when it cannot
                                  * be set, see import_property_can_set(). Unlike an ENV{} assignment of it, the
                                  * line stays: the key is false, so that e.g. IMPORT{db}!="DEVNAME" is true. */
@@ -3365,6 +3526,12 @@ static bool token_match_list(struct udev_event *event, struct udev_rules *rules,
                              struct token *token, struct udev_list_entry *first, size_t skip) {
         struct udev_list_entry *list_entry;
 
+        /* Like systemd, if the list is empty, i.e. no devlink or no tag is set, match against the empty
+         * string, so that e.g. SYMLINK=="", TAG=="" and patterns with an empty alternative such as
+         * TAGS=="aaa|" match. */
+        if (!first)
+                return token_match_string(event, rules, rule, token, "", /* log_result= */ true);
+
         udev_list_entry_foreach(list_entry, first)
                 if (token_match_string(event, rules, rule, token, udev_list_entry_get_name(list_entry) + skip,
                                        /* log_result= */ false) == (token->key.op != OP_NOMATCH))
@@ -3492,15 +3659,22 @@ enum escape_type {
         ESCAPE_REPLACE,
 };
 
-/* Adds or removes one symlink of SYMLINK=. libudev refuses unsafe symlinks and symlinks containing
- * control characters, and normalizes the others. Like systemd, only running out of memory is an error, which
- * stops the processing of the event. */
+/* Adds or removes one symlink of SYMLINK=. Like in systemd, the symlink must be a normalized path, i.e. it
+ * has no redundant or trailing slashes, and no "." or ".." components, as simplifying it would change the
+ * path it refers to, e.g. "disk/by-partlabel/." for a partition labeled "." would be the directory
+ * /dev/disk/by-partlabel. libudev refuses unsafe symlinks and symlinks containing control characters. Unlike
+ * in systemd, libudev still simplifies the symlinks of the database, which eudev 3.2.14 and older recorded
+ * with a trailing slash, so that they are removed. Like systemd, only running out of memory is an error,
+ * which stops the processing of the event. */
 static int apply_devlink(struct udev_event *event, struct udev_rules *rules, struct token *rule,
                           struct token *token, enum operation_type op, const char *link) {
         _cleanup_free_ char *escaped = NULL;
         int r;
 
-        if (op == OP_REMOVE)
+        /* path_is_normalized() allows a trailing slash */
+        if (!path_is_normalized(link) || endswith(link, "/"))
+                r = -EINVAL;
+        else if (op == OP_REMOVE)
                 r = udev_device_remove_devlink(event->dev, link);
         else
                 r = udev_device_add_devlink(event->dev, link);
@@ -3993,6 +4167,17 @@ int udev_rules_apply_to_event(struct udev_rules *rules,
                         if (!apply_format(event, rules, rule, cur, rules_str(rules, cur->key.value_off), import, sizeof(import),
                                           false, properties_list, "property name"))
                                 goto nomatch;
+                        /* Like systemd, the name, after the substitution, must be a valid property name or a
+                         * glob. */
+                        if (!string_is_glob(import) && !device_property_name_is_valid(import)) {
+                                _cleanup_free_ char *escaped = log_escape(LOG_WARNING, import);
+
+                                log_event_warning(event, rules, rule, cur, "Invalid property name '%s', ignoring.",
+                                                  escaped ?: import);
+                                if (!log_event_result(event, rules, rule, cur, cur->key.op == OP_NOMATCH))
+                                        goto nomatch;
+                                break;
+                        }
                         /* Like systemd-udevd, match only when at least one property was imported. */
                         r = import_parent_into_properties(event, rules, rule, cur, import);
                         if (r < 0)
@@ -4403,6 +4588,13 @@ int udev_rules_apply_to_event(struct udev_rules *rules,
                         char temp[UTIL_PATH_SIZE];
                         char *pos, *next;
                         int count = 0;
+
+                        /* Like systemd, the symlinks of the database are removed after the rules on remove
+                         * events, and dropping one from the list would keep it, dangling. */
+                        if (streq_ptr(udev_device_get_action(event->dev), "remove")) {
+                                log_event_debug(event, rules, rule, cur, "Ignoring SYMLINK assignment on remove event.");
+                                break;
+                        }
 
                         if (event->devlink_final) {
                                 log_event_final_set(event, rules, rule, cur);

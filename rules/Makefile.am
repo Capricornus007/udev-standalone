@@ -25,9 +25,11 @@ dist_udevrules_DATA = \
 	60-persistent-media-controller.rules \
 	60-persistent-storage-mtd.rules \
 	60-persistent-storage-tape.rules \
+	60-persistent-usb.rules \
 	60-persistent-v4l.rules \
 	60-sensor.rules \
 	60-serial.rules \
+	61-block-hwdb.rules \
 	65-integration.rules \
 	70-camera.rules \
 	70-joystick.rules \
@@ -36,6 +38,7 @@ dist_udevrules_DATA = \
 	70-touchpad.rules \
 	75-net-description.rules \
 	78-sound-card.rules \
+	80-thunderbolt.rules \
 	81-net-dhcp.rules \
 	90-image-dissect.rules
 

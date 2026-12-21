@@ -90,8 +90,8 @@ PRE_UNINSTALL = :
 POST_UNINSTALL = :
 build_triplet = @build@
 host_triplet = @host@
-@ENABLE_SYSTEMD_HWDB_TRUE@am__append_1 = \
-@ENABLE_SYSTEMD_HWDB_TRUE@	udev-hwdb.8
+@ENABLE_UDEV_HWDB_TRUE@am__append_1 = \
+@ENABLE_UDEV_HWDB_TRUE@	udev-hwdb.8
 
 subdir = man
 ACLOCAL_M4 = $(top_srcdir)/aclocal.m4

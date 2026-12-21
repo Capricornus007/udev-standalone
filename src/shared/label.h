@@ -19,7 +19,7 @@
 
 #pragma once
 
-#include "selinux-util.h"
+#include "security-util.h"
 #include "smack-util.h"
 
 int label_fix(const char *path, bool ignore_enoent, bool ignore_erofs);
