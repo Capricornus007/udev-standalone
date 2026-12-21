@@ -30,7 +30,7 @@
 
 #include "strv.h"
 #include "path-util.h"
-#include "selinux-util.h"
+#include "security-util.h"
 #include "missing.h"
 
 #ifdef HAVE_SELINUX
