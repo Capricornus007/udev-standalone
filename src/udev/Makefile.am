@@ -46,7 +46,7 @@ udevadm_SOURCES = \
 udevadm_LDADD = \
 	libudev-core.la
 
-if ENABLE_SYSTEMD_HWDB
+if ENABLE_UDEV_HWDB
 bin_PROGRAMS += \
 	udev-hwdb
 

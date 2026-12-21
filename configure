@@ -657,8 +657,8 @@ ENABLE_BASH_COMPLETION_FALSE
 ENABLE_BASH_COMPLETION_TRUE
 bashcompletiondir
 with_bashcompletiondir
-ENABLE_SYSTEMD_HWDB_FALSE
-ENABLE_SYSTEMD_HWDB_TRUE
+ENABLE_UDEV_HWDB_FALSE
+ENABLE_UDEV_HWDB_TRUE
 ENABLE_HWDB_FALSE
 ENABLE_HWDB_TRUE
 HAVE_KMOD_FALSE
@@ -851,7 +851,7 @@ enable_smack
 enable_manpages
 enable_kmod
 enable_hwdb
-enable_systemd_hwdb
+enable_udev_hwdb
 with_bashcompletiondir
 with_zshcompletiondir
 enable_rule_generator
@@ -1545,7 +1545,7 @@ Optional Features:
   --disable-kmod          disable loadable modules support
   --disable-hwdb          do not install the hwdb.d files, which are never
                           installed with --disable-programs
-  --disable-systemd-hwdb  do not install the systemd-hwdb tool, which is never
+  --disable-udev-hwdb  do not install the udev-hwdb tool, which is never
                           installed with --disable-programs
   --enable-rule-generator enable the legacy rule generator of persistent
                           network interface names, not with --disable-programs
@@ -18893,7 +18893,7 @@ fi
 # ------------------------------------------------------------------------------
 
 # The hwdb files are installed only with the programs, which compile them into hwdb.bin (udevadm hwdb --update,
-# systemd-hwdb update); libudev only reads hwdb.bin.
+# udev-hwdb update); libudev only reads hwdb.bin.
 # Check whether --enable-hwdb was given.
 if test ${enable_hwdb+y}
 then :
@@ -18918,28 +18918,28 @@ fi
 
 
 # ------------------------------------------------------------------------------
-# systemd-hwdb - the hwdb tool of systemd, for the scripts and packages that call it
+# udev-hwdb - the hwdb tool, for the scripts and packages that call it
 # ------------------------------------------------------------------------------
-# Check whether --enable-systemd-hwdb was given.
-if test ${enable_systemd_hwdb+y}
+# Check whether --enable-udev-hwdb was given.
+if test ${enable_udev_hwdb+y}
 then :
-  enableval=$enable_systemd_hwdb;
+  enableval=$enable_udev_hwdb;
 else case e in #(
-  e) enable_systemd_hwdb=yes ;;
+  e) enable_udev_hwdb=yes ;;
 esac
 fi
 
-install_systemd_hwdb=$enable_systemd_hwdb
-if test "x$enable_systemd_hwdb" = xyes && test "x$enable_programs" != "xyes"
+install_udev_hwdb=$enable_udev_hwdb
+if test "x$enable_udev_hwdb" = xyes && test "x$enable_programs" != "xyes"
 then :
-  install_systemd_hwdb="no (--disable-programs)"
+  install_udev_hwdb="no (--disable-programs)"
 fi
- if test "x$install_systemd_hwdb" = xyes; then
-  ENABLE_SYSTEMD_HWDB_TRUE=
-  ENABLE_SYSTEMD_HWDB_FALSE='#'
+ if test "x$install_udev_hwdb" = xyes; then
+  ENABLE_UDEV_HWDB_TRUE=
+  ENABLE_UDEV_HWDB_FALSE='#'
 else
-  ENABLE_SYSTEMD_HWDB_TRUE='#'
-  ENABLE_SYSTEMD_HWDB_FALSE=
+  ENABLE_UDEV_HWDB_TRUE='#'
+  ENABLE_UDEV_HWDB_FALSE=
 fi
 
 
@@ -19481,8 +19481,8 @@ if test -z "${ENABLE_HWDB_TRUE}" && test -z "${ENABLE_HWDB_FALSE}"; then
   as_fn_error $? "conditional \"ENABLE_HWDB\" was never defined.
 Usually this means the macro was only invoked conditionally." "$LINENO" 5
 fi
-if test -z "${ENABLE_SYSTEMD_HWDB_TRUE}" && test -z "${ENABLE_SYSTEMD_HWDB_FALSE}"; then
-  as_fn_error $? "conditional \"ENABLE_SYSTEMD_HWDB\" was never defined.
+if test -z "${ENABLE_UDEV_HWDB_TRUE}" && test -z "${ENABLE_UDEV_HWDB_FALSE}"; then
+  as_fn_error $? "conditional \"ENABLE_UDEV_HWDB\" was never defined.
 Usually this means the macro was only invoked conditionally." "$LINENO" 5
 fi
 if test -z "${ENABLE_BASH_COMPLETION_TRUE}" && test -z "${ENABLE_BASH_COMPLETION_FALSE}"; then
@@ -21798,7 +21798,7 @@ done
 	SMACK:                   ${enable_smack}
 	man pages:               ${install_manpages}
 	hwdb.d files:            ${install_hwdb}
-	systemd-hwdb:            ${install_systemd_hwdb}
+	udev-hwdb:            ${install_udev_hwdb}
 	bashcompletiondir:       ${summary_bashcompletiondir}
 	zshcompletiondir:        ${summary_zshcompletiondir}
 	rule generator:          ${install_rule_generator}
@@ -21839,7 +21839,7 @@ printf '%s\n' "
 	SMACK:                   ${enable_smack}
 	man pages:               ${install_manpages}
 	hwdb.d files:            ${install_hwdb}
-	systemd-hwdb:            ${install_systemd_hwdb}
+	udev-hwdb:            ${install_udev_hwdb}
 	bashcompletiondir:       ${summary_bashcompletiondir}
 	zshcompletiondir:        ${summary_zshcompletiondir}
 	rule generator:          ${install_rule_generator}

@@ -95,8 +95,8 @@ build_triplet = @build@
 host_triplet = @host@
 bin_PROGRAMS = udevadm$(EXEEXT) $(am__EXEEXT_1)
 sbin_PROGRAMS = udevd$(EXEEXT)
-@ENABLE_SYSTEMD_HWDB_TRUE@am__append_1 = \
-@ENABLE_SYSTEMD_HWDB_TRUE@	udev-hwdb
+@ENABLE_UDEV_HWDB_TRUE@am__append_1 = \
+@ENABLE_UDEV_HWDB_TRUE@	udev-hwdb
 
 @HAVE_BLKID_TRUE@am__append_2 = \
 @HAVE_BLKID_TRUE@	udev-builtin-blkid.c
@@ -127,7 +127,7 @@ mkinstalldirs = $(install_sh) -d
 CONFIG_HEADER = $(top_builddir)/config.h
 CONFIG_CLEAN_FILES = udev.pc
 CONFIG_CLEAN_VPATH_FILES =
-@ENABLE_SYSTEMD_HWDB_TRUE@am__EXEEXT_1 = udev-hwdb$(EXEEXT)
+@ENABLE_UDEV_HWDB_TRUE@am__EXEEXT_1 = udev-hwdb$(EXEEXT)
 am__installdirs = "$(DESTDIR)$(bindir)" "$(DESTDIR)$(sbindir)" \
 	"$(DESTDIR)$(udevconfdir)" "$(DESTDIR)$(sharepkgconfigdir)"
 PROGRAMS = $(bin_PROGRAMS) $(sbin_PROGRAMS)
@@ -182,8 +182,8 @@ libudev_core_la_LINK = $(LIBTOOL) $(AM_V_lt) --tag=CC \
 	$(libudev_core_la_CFLAGS) $(CFLAGS) $(AM_LDFLAGS) $(LDFLAGS) \
 	-o $@
 am__udev_hwdb_SOURCES_DIST = udev-hwdb.c udevadm-util.c udevadm-util.h
-@ENABLE_SYSTEMD_HWDB_TRUE@am_udev_hwdb_OBJECTS = udev-hwdb.$(OBJEXT) \
-@ENABLE_SYSTEMD_HWDB_TRUE@	udevadm-util.$(OBJEXT)
+@ENABLE_UDEV_HWDB_TRUE@am_udev_hwdb_OBJECTS = udev-hwdb.$(OBJEXT) \
+@ENABLE_UDEV_HWDB_TRUE@	udevadm-util.$(OBJEXT)
 udev_hwdb_OBJECTS = $(am_udev_hwdb_OBJECTS)
 am_udevadm_OBJECTS = udevadm.$(OBJEXT) udevadm-info.$(OBJEXT) \
 	udevadm-control.$(OBJEXT) udevadm-monitor.$(OBJEXT) \
@@ -202,7 +202,7 @@ libudev_core_la_DEPENDENCIES =  \
 	$(top_builddir)/src/libudev/libudev-private.la \
 	$(am__DEPENDENCIES_1) $(am__DEPENDENCIES_1) \
 	$(am__DEPENDENCIES_2)
-@ENABLE_SYSTEMD_HWDB_TRUE@udev_hwdb_DEPENDENCIES = libudev-core.la
+@ENABLE_UDEV_HWDB_TRUE@udev_hwdb_DEPENDENCIES = libudev-core.la
 udevadm_DEPENDENCIES = libudev-core.la
 udevd_DEPENDENCIES = libudev-core.la
 AM_V_P = $(am__v_P_@AM_V@)
@@ -525,13 +525,13 @@ udevadm_SOURCES = \
 udevadm_LDADD = \
 	libudev-core.la
 
-@ENABLE_SYSTEMD_HWDB_TRUE@udev_hwdb_SOURCES = \
-@ENABLE_SYSTEMD_HWDB_TRUE@	udev-hwdb.c \
-@ENABLE_SYSTEMD_HWDB_TRUE@	udevadm-util.c \
-@ENABLE_SYSTEMD_HWDB_TRUE@	udevadm-util.h
+@ENABLE_UDEV_HWDB_TRUE@udev_hwdb_SOURCES = \
+@ENABLE_UDEV_HWDB_TRUE@	udev-hwdb.c \
+@ENABLE_UDEV_HWDB_TRUE@	udevadm-util.c \
+@ENABLE_UDEV_HWDB_TRUE@	udevadm-util.h
 
-@ENABLE_SYSTEMD_HWDB_TRUE@udev_hwdb_LDADD = \
-@ENABLE_SYSTEMD_HWDB_TRUE@	libudev-core.la
+@ENABLE_UDEV_HWDB_TRUE@udev_hwdb_LDADD = \
+@ENABLE_UDEV_HWDB_TRUE@	libudev-core.la
 
 noinst_LTLIBRARIES = \
         libudev-core.la

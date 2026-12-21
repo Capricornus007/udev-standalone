@@ -24,7 +24,7 @@ MANPAGES = \
 	udevd.8 \
 	udevadm.8
 
-if ENABLE_SYSTEMD_HWDB
+if ENABLE_UDEV_HWDB
 MANPAGES += \
 	udev-hwdb.8
 endif

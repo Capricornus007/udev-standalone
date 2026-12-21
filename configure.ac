@@ -316,7 +316,7 @@ AM_CONDITIONAL(HAVE_KMOD, [test "$have_kmod" = "yes"])
 # ------------------------------------------------------------------------------
 
 # The hwdb files are installed only with the programs, which compile them into hwdb.bin (udevadm hwdb --update,
-# systemd-hwdb update); libudev only reads hwdb.bin.
+# udev-hwdb update); libudev only reads hwdb.bin.
 AC_ARG_ENABLE([hwdb],
 	AS_HELP_STRING([--disable-hwdb], [do not install the hwdb.d files, which are never installed with --disable-programs]),
 	[], [enable_hwdb=yes])
@@ -326,15 +326,15 @@ AS_IF([test "x$enable_hwdb" = "xyes" && test "x$enable_programs" != "xyes"],
 AM_CONDITIONAL(ENABLE_HWDB, [test "x$install_hwdb" = "xyes"])
 
 # ------------------------------------------------------------------------------
-# systemd-hwdb - the hwdb tool of systemd, for the scripts and packages that call it
+# udev-hwdb - the hwdb tool, for the scripts and packages that call it
 # ------------------------------------------------------------------------------
-AC_ARG_ENABLE([systemd-hwdb],
-	AS_HELP_STRING([--disable-systemd-hwdb], [do not install the systemd-hwdb tool, which is never installed with --disable-programs]),
-	[], [enable_systemd_hwdb=yes])
-install_systemd_hwdb=$enable_systemd_hwdb
-AS_IF([test "x$enable_systemd_hwdb" = xyes && test "x$enable_programs" != "xyes"],
-	[install_systemd_hwdb="no (--disable-programs)"])
-AM_CONDITIONAL([ENABLE_SYSTEMD_HWDB], [test "x$install_systemd_hwdb" = xyes])
+AC_ARG_ENABLE([udev-hwdb],
+	AS_HELP_STRING([--disable-udev-hwdb], [do not install the udev-hwdb tool, which is never installed with --disable-programs]),
+	[], [enable_udev_hwdb=yes])
+install_udev_hwdb=$enable_udev_hwdb
+AS_IF([test "x$enable_udev_hwdb" = xyes && test "x$enable_programs" != "xyes"],
+	[install_udev_hwdb="no (--disable-programs)"])
+AM_CONDITIONAL([ENABLE_UDEV_HWDB], [test "x$install_udev_hwdb" = xyes])
 
 # ------------------------------------------------------------------------------
 # shell completion of udevadm, installed like systemd's meson options do it
@@ -648,7 +648,7 @@ AC_MSG_RESULT([
 	SMACK:                   ${enable_smack}
 	man pages:               ${install_manpages}
 	hwdb.d files:            ${install_hwdb}
-	systemd-hwdb:            ${install_systemd_hwdb}
+	udev-hwdb:            ${install_udev_hwdb}
 	bashcompletiondir:       ${summary_bashcompletiondir}
 	zshcompletiondir:        ${summary_zshcompletiondir}
 	rule generator:          ${install_rule_generator}
