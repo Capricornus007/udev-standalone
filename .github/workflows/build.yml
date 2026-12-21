@@ -20,6 +20,10 @@ jobs:
           ./configure --prefix=/usr --sysconfdir=/etc --libdir=/usr/lib
       - name: make -j4
         run: make -j4
+      - name: make check (non-privileged tests)
+        run: |
+          # udev-test.pl needs root and device-node creation; it is not run here.
+          make -C test check TESTS="rules-test.sh hwdb-test.sh dmi-memory-id-test.sh test-collect test-event-device test-json-writer test-scsi_id"
       - name: verify
         run: |
           ./src/udev/udevadm --version | grep -q 262

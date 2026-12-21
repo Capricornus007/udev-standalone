@@ -1,49 +1,78 @@
-**eudev** is a standalone dynamic and persistent device naming support (aka
-userspace devfs) daemon that runs independently from the init system.
-**eudev** strives to remain init system and linux distribution neutral. It is
-currently used as the devfs manager for more than a dozen different linux
-distributions.
+# udev-standalone
 
-This git repo is a fork of git://anongit.freedesktop.org/systemd/systemd with
-the aim of isolating udev from any particular flavor of system initialization.
-In this case, the isolation is from systemd.
+A standalone userspace device manager: the udev daemon, `udevadm`, the rules
+engine, the hardware database and `libudev`, with **no systemd runtime
+dependency**.
 
-This is a project started by Gentoo developers and testing was initially being
-done mostly on OpenRC. We welcome contribution from others using a variety of
-system initializations to ensure **eudev** remains system initialization and
-distribution neutral. On 2021-08-20 Gentoo decided to abandon eudev and a new
-project was established on 2021-09-14 by Alpine, Devuan and Gentoo
-contributors (alphabetical order).
+This tree is a rewrite assembled from several downstream projects instead of a
+fork of the systemd source tree:
 
-Homepage: https://github.com/eudev-project/eudev
+- **eudev** v3.3.0 (main branch: udevd, udevadm, rules, libudev, builtins;
+  `UDEV_VERSION=262`)
+- **libudev-zero** (design reference for a daemonless libudev)
+- **mdevd** (design reference for a non-forking netlink event model)
+- **udev-rules** (rules parser/linter reference)
 
-Tarballs of releases: https://github.com/eudev-project/eudev/releases\
-Old releases (archive): http://dev.gentoo.org/~blueness/eudev/
+The runtime paths use `/etc/udev` and `/run/udev`, and the hwdb tool is
+installed as `udev-hwdb`. See `MERGE-SOURCES.md` for the merge notes
+(written in Chinese).
 
-Gentoo: eudev is no longer in the main tree. The third-party
-[without-systemd](https://github.com/KenjiBrown/without-systemd) overlay
-provides `sys-fs/eudev` and a `virtual/udev` that accepts it; it is not
-maintained by this project.
+## Status
 
-The eudev community gathers on [Libera.Chat](https://libera.chat/):\
-ircs://irc.libera.chat:6697/#eudev\
-https://web.libera.chat/#eudev
+- Builds with GCC and autotools.
+- `libudev.so.1` exports the same symbol set as systemd 262's libudev.
+- The test suite in `test/` covers rules syntax, hwdb, dmi memory id,
+  collect, event-device, json-writer, scsi_id, udev-devlink and the Perl-based
+  `udev-test.pl`. `udev-test.pl` needs root and the ability to create device
+  nodes.
 
-Active team members (alphabetical order by last name):
+## Build
 
-    Arsen Asenović      (Arsen)             <arsen@aarsen.me>
-    Luca Barbato        (lu_zero)           <lu_zero@gentoo.org>
-    Anthony G. Basile   (blueness)          <blueness@gentoo.org>
-    Boian Bonev         (bb|hcb)            <boian@bonev.com>
-    Ariadne Conill      (Ariadne)           <ariadne@dereferenced.org>
+Dependencies: a C compiler, make, autoconf, automake, libtool, pkg-config,
+gperf, and optionally libkmod, libblkid and libxslt (man pages).
 
-Emeritus team members (alphabetical order by last name):
+```sh
+./autogen.sh
+./configure --prefix=/usr --sysconfdir=/etc --libdir=/usr/lib \
+            --disable-selinux --disable-manpages
+make
+make check
+make install
+```
 
-    Francisco Izquierdo (klondike)          <klondike@gentoo.org>
-    Ian Stakenvicius    (axs)               <axs@gentoo.org>
-    Matthew Thode       (prometheanfire)    <prometheanfire@gentoo.org>
-    Tony Vroon          (chainsaw)          <tony@linx.net>
-    Richard Yao         (ryao)              <ryao@gentoo.org>
+Useful configure options:
 
-## Build status
-[![Build Status](https://github.com/eudev-project/eudev/actions/workflows/build.yml/badge.svg)](https://github.com/eudev-project/eudev/actions)
+- `--disable-selinux` - build without SELinux support.
+- `--disable-manpages` - skip the man pages (needs libxslt).
+- `--disable-blkid` - do not link against libblkid.
+- `--disable-kmod` - do not use libkmod for module loading.
+
+For a 32-bit `libudev` on a multilib system, configure a second tree:
+
+```sh
+CC="gcc -m32" ./configure --prefix=/usr --libdir=/usr/lib32 \
+                --host=i686-pc-linux-gnu --disable-selinux --disable-manpages
+make -C src/libudev
+make -C src/libudev DESTDIR=$PWD/DESTDIR install
+cp -Rv DESTDIR/usr/lib32/* /usr/lib32
+```
+
+## OpenRC
+
+This tree does not ship init scripts; OpenRC provides them. After installation:
+
+```sh
+udev-hwdb update
+rc-update add udev sysinit
+rc-update add udev-trigger sysinit
+rc-update add udev-settle sysinit
+```
+
+OpenRC's `udev`, `udev-trigger` and `udev-settle` services start the daemon,
+replay the coldplug events and wait for the queue to settle.
+
+## License
+
+GPL-2.0-or-later. Parts are derived from eudev and, historically, from
+systemd; the original copyright notices are retained as required by the
+license.
