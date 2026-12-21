@@ -112,7 +112,7 @@ am_libudev_shared_la_OBJECTS = conf-files.lo device-nodes.lo \
 	hashmap.lo id128-util.lo json-util.lo json-writer.lo label.lo \
 	log.lo mempool.lo mkdir.lo mkdir-label.lo MurmurHash2.lo \
 	options.lo os-util.lo pager.lo path-util.lo process-util.lo \
-	random-util.lo selinux-util.lo siphash24.lo smack-util.lo \
+	random-util.lo security-util.lo siphash24.lo smack-util.lo \
 	socket-util.lo strbuf.lo strv.lo strxcpyx.lo sysctl-util.lo \
 	terminal-util.lo time-util.lo util.lo utf8.lo verbs.lo virt.lo
 libudev_shared_la_OBJECTS = $(am_libudev_shared_la_OBJECTS)
@@ -151,7 +151,7 @@ am__depfiles_remade = ./$(DEPDIR)/MurmurHash2.Plo \
 	./$(DEPDIR)/options.Plo ./$(DEPDIR)/os-util.Plo \
 	./$(DEPDIR)/pager.Plo ./$(DEPDIR)/path-util.Plo \
 	./$(DEPDIR)/process-util.Plo ./$(DEPDIR)/random-util.Plo \
-	./$(DEPDIR)/selinux-util.Plo ./$(DEPDIR)/siphash24.Plo \
+	./$(DEPDIR)/security-util.Plo ./$(DEPDIR)/siphash24.Plo \
 	./$(DEPDIR)/smack-util.Plo ./$(DEPDIR)/socket-util.Plo \
 	./$(DEPDIR)/strbuf.Plo ./$(DEPDIR)/strv.Plo \
 	./$(DEPDIR)/strxcpyx.Plo ./$(DEPDIR)/sysctl-util.Plo \
@@ -393,7 +393,7 @@ libudev_shared_la_SOURCES = \
 	path-util.c \
 	process-util.c \
 	random-util.c \
-	selinux-util.c \
+	security-util.c \
 	siphash24.c \
 	smack-util.c \
 	socket-util.c \
@@ -439,7 +439,7 @@ noinst_HEADERS = \
 	path-util.h \
 	process-util.h \
 	random-util.h \
-	selinux-util.h \
+	security-util.h \
 	set.h \
 	siphash24.h \
 	smack-util.h \
@@ -539,7 +539,7 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/path-util.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/process-util.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/random-util.Plo@am__quote@ # am--include-marker
-@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/selinux-util.Plo@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/security-util.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/siphash24.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/smack-util.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/socket-util.Plo@am__quote@ # am--include-marker
@@ -774,7 +774,7 @@ distclean: distclean-am
 	-rm -f ./$(DEPDIR)/path-util.Plo
 	-rm -f ./$(DEPDIR)/process-util.Plo
 	-rm -f ./$(DEPDIR)/random-util.Plo
-	-rm -f ./$(DEPDIR)/selinux-util.Plo
+	-rm -f ./$(DEPDIR)/security-util.Plo
 	-rm -f ./$(DEPDIR)/siphash24.Plo
 	-rm -f ./$(DEPDIR)/smack-util.Plo
 	-rm -f ./$(DEPDIR)/socket-util.Plo
@@ -856,7 +856,7 @@ maintainer-clean: maintainer-clean-am
 	-rm -f ./$(DEPDIR)/path-util.Plo
 	-rm -f ./$(DEPDIR)/process-util.Plo
 	-rm -f ./$(DEPDIR)/random-util.Plo
-	-rm -f ./$(DEPDIR)/selinux-util.Plo
+	-rm -f ./$(DEPDIR)/security-util.Plo
 	-rm -f ./$(DEPDIR)/siphash24.Plo
 	-rm -f ./$(DEPDIR)/smack-util.Plo
 	-rm -f ./$(DEPDIR)/socket-util.Plo

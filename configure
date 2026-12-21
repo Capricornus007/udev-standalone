@@ -18601,7 +18601,7 @@ then :
 
 fi
 
-# selinux-util.c uses struct mallinfo which is not available for all C libraries (musl).
+# security-util.c uses struct mallinfo which is not available for all C libraries (musl).
 ac_fn_c_check_func "$LINENO" "mallinfo" "ac_cv_func_mallinfo"
 if test "x$ac_cv_func_mallinfo" = xyes
 then :

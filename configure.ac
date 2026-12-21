@@ -263,7 +263,7 @@ AS_IF([test "x$enable_smack" = "xyes"], [
 	AC_MSG_ERROR([*** invalid value for --enable-smack: $enable_smack])
 ])
 
-# selinux-util.c uses struct mallinfo which is not available for all C libraries (musl).
+# security-util.c uses struct mallinfo which is not available for all C libraries (musl).
 AC_CHECK_FUNCS([mallinfo])
 # mallinfo is deprecated, prefer to use mallinfo2 when available
 AC_CHECK_FUNCS([mallinfo2])

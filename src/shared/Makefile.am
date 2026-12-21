@@ -30,7 +30,7 @@ libudev_shared_la_SOURCES=\
 	path-util.c \
 	process-util.c \
 	random-util.c \
-	selinux-util.c \
+	security-util.c \
 	siphash24.c \
 	smack-util.c \
 	socket-util.c \
@@ -76,7 +76,7 @@ noinst_HEADERS = \
 	path-util.h \
 	process-util.h \
 	random-util.h \
-	selinux-util.h \
+	security-util.h \
 	set.h \
 	siphash24.h \
 	smack-util.h \
